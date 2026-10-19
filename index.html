@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>OposTIC</title>
+  <meta name="description" content="Control de estudio para la oposición TIC A1 (CSSTIAE)">
+  <meta name="theme-color" content="#5b4bd6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="OposTIC">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    try { const t = localStorage.getItem('opostic:tema'); if (t && t !== 'auto') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <div id="timer"></div>
+  <main id="app"><p class="muted">Cargando…</p></main>
+  <nav class="tabs" id="tabs">
+    <a href="#hoy" data-tab="hoy"><span class="ic">☀️</span>Hoy</a>
+    <a href="#temas" data-tab="temas"><span class="ic">🗺️</span>Temas</a>
+    <a href="#tests" data-tab="tests"><span class="ic">🎯</span>Tests</a>
+    <a href="#plan" data-tab="plan"><span class="ic">📅</span>Plan</a>
+    <a href="#mas" data-tab="mas"><span class="ic">✨</span>Más</a>
+  </nav>
+  <div id="sheet"></div>
+  <script src="js/vendor/supabase.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
