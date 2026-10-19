@@ -31,17 +31,17 @@ alter table public.vigilancia enable row level security;  -- sin políticas: nad
 --    Antes: Database → Extensions → activa pg_cron y pg_net.
 --    Después sustituye TU-PROYECTO y TU-SECRETO (el mismo CRON_SECRET que pusiste en la función) y ejecuta:
 --
--- select cron.schedule(
---   'opostic-vigilante',
---   '7 * * * *',
---   $$
---   select net.http_post(
---     url     := 'https://TU-PROYECTO.supabase.co/functions/v1/vigilante',
---     headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','TU-SECRETO'),
---     body    := '{}'::jsonb
---   );
---   $$
--- );
---
--- Para ver que corre:   select * from cron.job_run_details order by start_time desc limit 5;
+ select cron.schedule(
+   'opostic-vigilante',
+   '7 * * * *',
+   $$
+   select net.http_post(
+     url     := 'https://iizfavsfkxzpcxsoepgo.supabase.co/functions/v1/vigilante',
+     headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','MiClaveUltraSecretaVigilante2026_y9x8'),
+     body    := '{}'::jsonb
+   );
+   $$
+ );
+
+select * from cron.job_run_details order by start_time desc limit 5;
 -- Para quitarla:        select cron.unschedule('opostic-vigilante');
