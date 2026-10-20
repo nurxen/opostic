@@ -2,6 +2,8 @@
 
 App para el móvil (se instala en la pantalla de inicio del iPhone) para llevar la oposición al Cuerpo Superior de Sistemas y Tecnologías de la Información del Estado. Tus datos se guardan en Supabase y la app funciona sin conexión.
 
+**Novedad: notas y esquemas por tema.** Cada tema tiene pestañas *Resumen · Notas · Esquemas · Material*. Las notas son tarjetas de colores por tipo (lo entendí así, IA, vídeo, ejemplo, ojo en el examen, truco, duda, general), agrupadas por apartado, con formato (**negrita**, ==resaltado==, listas) y un botón que copia un prompt para pedir ejemplos a la IA. Los esquemas pueden ser mapa mental o bloques (escribiendo el índice con sangrías), resumen de una hoja (imprimible), tabla comparativa o foto. Para las fotos, el `schema.sql` crea un almacenamiento privado en Supabase: si ya lo ejecutaste, vuelve a ejecutarlo entero, no borra nada.
+
 **Qué incluye:** los 133 temas oficiales (BOE-A-2025-25938) con mapa de calor, lecturas, repaso espaciado (lo sé / más o menos / no me acuerdo), cronómetro y "empezar solo 25 minutos". Registro de tests con nota estimada 0–60 (bloque A y B por separado), calibración de dudas y simulacro de 120 minutos. Además: cuaderno de errores, vídeos y pendientes, normativa vigilada, planificador de 3 vueltas con modo trabajo, supuesto práctico, diario de energía, logros y racha, exportación a calendario, avisos del BOE y Preparatic por Telegram, y copia de seguridad.
 
 ---

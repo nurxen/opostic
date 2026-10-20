@@ -19,6 +19,14 @@ drop policy if exists "registros: dueño" on public.registros;
 create policy "registros: dueño" on public.registros
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+-- 2b) Fotos de esquemas: almacenamiento privado, cada una en la carpeta de su dueña
+insert into storage.buckets (id, name, public) values ('esquemas', 'esquemas', false)
+  on conflict (id) do nothing;
+drop policy if exists "esquemas: dueño" on storage.objects;
+create policy "esquemas: dueño" on storage.objects for all
+  using (bucket_id = 'esquemas' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'esquemas' and (storage.foldername(name))[1] = auth.uid()::text);
+
 -- 3) Estado de los vigilantes (BOE, Preparatic): solo lo usa la función con la service role
 create table if not exists public.vigilancia (
   clave      text primary key,

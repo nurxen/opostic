@@ -1,6 +1,7 @@
 import * as db from './db.js';
 import { TEMAS, BLOQUES, bloqueDe, corto, ACTUALIZADOS_31_1, ordenEstudio, NORMATIVA_INICIAL, ENLACES } from './temas.js';
 import * as L from './logic.js';
+import * as N from './notas.js';
 
 const { hoyISO, addDias, diasEntre } = L;
 const $ = (s, r = document) => r.querySelector(s);
@@ -24,6 +25,7 @@ const setEst = (n, patch) => db.guardar('estados', { ...est(n), ...patch, id: St
 const D = () => ({
   estados: E(), sesiones: db.todos('sesiones'), tests: db.todos('tests'), errores: db.todos('errores'),
   diario: db.todos('diario'), supuestos: db.todos('supuestos'), pendientes: db.todos('pendientes'),
+  notas: db.todos('notas'), esquemas: db.todos('esquemas'),
 });
 const porFecha = (arr, campo = 'fecha') => [...arr].sort((a, b) => (b[campo] || '').localeCompare(a[campo] || ''));
 const minutosTema = (n) => db.todos('sesiones').filter((s) => +s.tema === +n).reduce((a, s) => a + (+s.minutos || 0), 0);
@@ -34,6 +36,11 @@ const parseTemas = (txt) => [...new Set(String(txt || '').split(/[\s,;]+/).flatM
 
 function sembrar() {
   if (!db.uno('ajustes', 'ajustes')) db.guardar('ajustes', DEF_AJUSTES());
+  // Las notas antiguas (campo de texto único) pasan a ser una nota «General»
+  db.todos('estados').filter((e) => e.notas && !e.notas_mig).forEach((e) => {
+    db.guardar('notas', { tema: e.tema, tipo: 'general', titulo: 'Notas del tema', texto: e.notas, fecha: hoyISO() });
+    db.guardar('estados', { ...e, notas_mig: true });
+  });
   if (!db.todos('normativa').length) NORMATIVA_INICIAL.forEach((n) => db.guardar('normativa', { id: 'n-' + (n.boe || n.nombre.replace(/\W+/g, '-')), ...n }));
 }
 
@@ -44,6 +51,7 @@ function toast(msg) {
 }
 function abrirHoja(html) {
   $('#sheet').innerHTML = `<div class="sheet-bg" data-a="cerrarFondo"><div class="sheet"><div class="grab"></div>${html}</div></div>`;
+  N.hidratar($('#sheet'));
 }
 const cerrarHoja = () => ($('#sheet').innerHTML = '');
 const top = (titulo, atras = true, extra = '') => `<div class="top"><div class="row">${atras ? '<button class="back" data-a="atras">‹</button>' : ''}<h1>${titulo}</h1></div>${extra}</div>`;
@@ -186,9 +194,11 @@ vistas.temas = (args, q) => {
     if (filtro === 'flojo' || filtro === 'sin' || filtro === 'dominado') return L.nivelTema(estados[n], st[n]).clave === filtro;
     if (filtro === 'nuevo') return ACTUALIZADOS_31_1.includes(n);
     if (filtro === 'prio') return ((estados[n] || {}).prioridad || 0) >= 2;
+    if (filtro === 'esquema') return +(estados[n] || {}).paginas >= N.PAGINAS_ESQUEMA && !N.esquemasDe(n).length;
+    if (filtro === 'dudas') return N.notasDe(n).some((x) => x.tipo === 'duda' && !x.resuelta);
     return true;
   };
-  const chips = [['todos', 'Todos'], ['B', 'Bloque B'], ['A', 'Bloque A'], ['repaso', '🔁 Toca repasar'], ['sin', 'Sin leer'], ['flojo', 'Flojos'], ['dominado', 'Dominados'], ['prio', '★ Importantes'], ['nuevo', 'Actualizados 31.1']];
+  const chips = [['todos', 'Todos'], ['B', 'Bloque B'], ['A', 'Bloque A'], ['repaso', '🔁 Toca repasar'], ['sin', 'Sin leer'], ['flojo', 'Flojos'], ['dominado', 'Dominados'], ['prio', '★ Importantes'], ['dudas', '❓ Con dudas'], ['esquema', '🗺️ Largos sin esquema'], ['nuevo', 'Actualizados 31.1']];
   const cuenta = {}; for (let n = 1; n <= 133; n++) { const k = L.nivelTema(estados[n], st[n]).clave; cuenta[k] = (cuenta[k] || 0) + 1; }
   return `${top('Temas', false, `<input type="text" placeholder="Buscar…" data-buscar style="max-width:150px">`)}
   <div class="chips" style="margin-bottom:12px">${chips.map(([k, t]) => `<a class="chip ${filtro === k ? 'on' : ''}" href="#temas?f=${k}">${t}</a>`).join('')}</div>
@@ -207,7 +217,7 @@ vistas.temas = (args, q) => {
   <p class="tiny">“Dominado”: 2+ lecturas y ≥80 % en tests del tema (o “lo sé” dos veces seguidas). “Flojo”: &lt;50 % en tests del tema o “no me acuerdo” en el último repaso.</p>`;
 };
 
-vistas.tema = ([n]) => {
+vistas.tema = ([n], q) => {
   n = +n; if (!TEMAS[n]) return vacio('🤔', 'Ese tema no existe');
   const e = est(n), st = L.statsPorTema(db.todos('tests'))[n], nv = L.nivelTema(e, st), b = bloqueDe(n);
   const recursos = db.todos('recursos').filter((r) => +r.tema === n);
@@ -216,11 +226,40 @@ vistas.tema = ([n]) => {
   const tests = porFecha(db.todos('tests').filter((t) => (t.temas || []).includes(n)));
   const norm = db.todos('normativa').filter((x) => (x.temas || []).includes(n));
   const min = minutosTema(n);
-  return `${top('Tema ' + n, true, `<span class="cell ${nv.clave}" style="width:auto;aspect-ratio:auto;padding:4px 10px">${nv.txt}</span>`)}
+  const nNotas = N.notasDe(n).length, nEsq = N.esquemasDe(n).length;
+  const s = q.s || 'resumen';
+  const pestanas = [['resumen', '📋 Resumen'], ['notas', `✍️ Notas${nNotas ? ' · ' + nNotas : ''}`], ['esquemas', `🗺️ Esquemas${nEsq ? ' · ' + nEsq : ''}`], ['material', `📦 Material${errs.length + pend.length ? ' · ' + (errs.length + pend.length) : ''}`]];
+  const cabecera = `${top('Tema ' + n, true, `<span class="cell ${nv.clave}" style="width:auto;aspect-ratio:auto;padding:4px 10px">${nv.txt}</span>`)}
   <div class="card">
     <div class="row wrap" style="margin-bottom:6px"><span class="badge">${b.id} · ${b.nombre}</span>${ACTUALIZADOS_31_1.includes(n) ? '<span class="badge warn">Actualizado en release 31.1</span>' : ''}</div>
-    <p style="margin:0">${esc(TEMAS[n])}</p>
+    <p style="margin:0" class="${s === 'resumen' ? '' : 'clamp2'}">${esc(TEMAS[n])}</p>
   </div>
+  <div class="tabs-tema">${pestanas.map(([k, t]) => `<button class="${s === k ? 'on' : ''}" data-a="ir" data-href="#tema/${n}?s=${k}">${t}</button>`).join('')}</div>`;
+  const pie = `<div class="row" style="margin-top:12px"><a class="btn grow" href="#tema/${Math.max(1, n - 1)}?s=${s}">‹ ${Math.max(1, n - 1)}</a><a class="btn grow" href="#tema/${Math.min(133, n + 1)}?s=${s}">${Math.min(133, n + 1)} ›</a></div>`;
+  if (s === 'notas') return cabecera + N.tabNotas(n, q) + pie;
+  if (s === 'esquemas') return cabecera + N.tabEsquemas(n, e.paginas) + pie;
+  if (s === 'material') return cabecera + `
+  <div class="card">
+    <div class="row between"><h3>Material</h3><button class="btn sm" data-a="hojaRecurso" data-t="${n}">+ Añadir</button></div>
+    <div style="margin-top:8px">
+      ${recursos.map((r) => `<a class="pill-link" href="${esc(r.url)}" target="_blank" rel="noopener"><span>${{ pdf: '📄', video: '🎬', sesion: '🎙️', web: '🔗' }[r.tipo] || '🔗'}</span><span class="grow small">${esc(r.titulo || r.url)}</span>${r.tipo === 'video' || r.tipo === 'sesion' ? `<button class="btn sm ghost" data-a="vistoRecurso" data-id="${r.id}">${r.visto ? '✅' : '◻️'}</button>` : ''}</a>`).join('')}
+      <a class="pill-link" href="https://drive.google.com/drive/folders/13gcUk1Hhw2fg8NLfZWqsBw5bMvsa5vYq" target="_blank" rel="noopener"><span>📦</span><span class="grow small">Pack 1 Preparatic (carpeta)</span></a>
+      <a class="pill-link" href="https://www.preparatic.org/tests/#/test/topic" target="_blank" rel="noopener"><span>🎯</span><span class="grow small">Tests por tema en Preparatic</span></a>
+      ${norm.map((x) => `<a class="pill-link" href="${esc(x.boe ? 'https://www.boe.es/buscar/act.php?id=' + x.boe : x.url)}" target="_blank" rel="noopener"><span>⚖️</span><span class="grow small">${esc(x.nombre)}</span>${x.cambio ? '<span class="badge bad">Cambió</span>' : ''}</a>`).join('')}
+    </div>
+  </div>
+  <div class="card">
+    <div class="row between"><h3>Pendientes</h3><button class="btn sm" data-a="hojaPendiente" data-t="${n}">+ Añadir</button></div>
+    ${pend.length ? `<ul class="list">${pend.map(itemPendiente).join('')}</ul>` : '<p class="tiny">Vídeos que ver, cosas que mirar…</p>'}
+  </div>
+  <div class="card">
+    <div class="row between"><h3>Errores (${errs.length})</h3><button class="btn sm" data-a="hojaError" data-t="${n}">+ Añadir</button></div>
+    ${errs.length ? `<ul class="list">${porFecha(errs).map(itemError).join('')}</ul>` : '<p class="tiny">Cada fallo importante, con el concepto que tienes que repasar.</p>'}
+  </div>
+  ${tests.length ? `<div class="card"><h3>Tests con este tema</h3><ul class="list">${tests.slice(0, 8).map(itemTest).join('')}</ul></div>` : ''}` + pie;
+  const fijadas = N.notasDe(n).filter((x) => x.fijada || x.tipo === 'ojo');
+  const dudas = N.notasDe(n).filter((x) => x.tipo === 'duda' && !x.resuelta);
+  return cabecera + `
   <div class="grid3" style="margin-bottom:12px">
     <div class="kpi"><b>${e.lecturas || 0}</b><span>lecturas</span></div>
     <div class="kpi"><b>${min ? (min / 60).toFixed(1) : 0}</b><span>horas</span></div>
@@ -239,27 +278,14 @@ vistas.tema = ([n]) => {
     <h3>Marcar</h3>
     <div class="row between" style="margin-top:8px"><span class="small">Importancia</span><div class="seg" style="width:60%">${['—', '★', '★★', '★★★'].map((s, i) => `<button class="${(e.prioridad || 0) === i ? 'on' : ''}" data-a="prioridad" data-t="${n}" data-v="${i}">${s}</button>`).join('')}</div></div>
     <label class="f" style="margin-top:10px"><span>Preguntas que suele aportar por examen (si lo sabes)</span><input type="number" step="0.5" min="0" data-campo-tema="frecuencia" data-t="${n}" value="${e.frecuencia ?? ''}" placeholder="p. ej. 1,5"></label>
-    <label class="f"><span>Notas del tema</span><textarea data-campo-tema="notas" data-t="${n}" placeholder="Ideas clave, mnemotecnias, lo que siempre olvidas…">${esc(e.notas)}</textarea></label>
+    <label class="f"><span>Páginas del tema en el PDF</span><input type="number" min="0" data-campo-tema="paginas" data-t="${n}" value="${e.paginas ?? ''}" placeholder="p. ej. 30"></label>
+    ${+e.paginas >= N.PAGINAS_ESQUEMA && !nEsq ? `<a class="card soft row" style="margin:0" href="#tema/${n}?s=esquemas"><span style="font-size:1.4rem">🗺️</span><span class="grow small"><b>${e.paginas} páginas.</b> Un esquema de una hoja te ahorrará releerlo entero.</span>›</a>` : ''}
   </div>
-  <div class="card">
-    <div class="row between"><h3>Material</h3><button class="btn sm" data-a="hojaRecurso" data-t="${n}">+ Añadir</button></div>
-    <div style="margin-top:8px">
-      ${recursos.map((r) => `<a class="pill-link" href="${esc(r.url)}" target="_blank" rel="noopener"><span>${{ pdf: '📄', video: '🎬', sesion: '🎙️', web: '🔗' }[r.tipo] || '🔗'}</span><span class="grow small">${esc(r.titulo || r.url)}</span>${r.tipo === 'video' || r.tipo === 'sesion' ? `<button class="btn sm ghost" data-a="vistoRecurso" data-id="${r.id}">${r.visto ? '✅' : '◻️'}</button>` : ''}</a>`).join('')}
-      <a class="pill-link" href="https://drive.google.com/drive/folders/13gcUk1Hhw2fg8NLfZWqsBw5bMvsa5vYq" target="_blank" rel="noopener"><span>📦</span><span class="grow small">Pack 1 Preparatic (carpeta)</span></a>
-      <a class="pill-link" href="https://www.preparatic.org/tests/#/test/topic" target="_blank" rel="noopener"><span>🎯</span><span class="grow small">Tests por tema en Preparatic</span></a>
-      ${norm.map((x) => `<a class="pill-link" href="${esc(x.boe ? 'https://www.boe.es/buscar/act.php?id=' + x.boe : x.url)}" target="_blank" rel="noopener"><span>⚖️</span><span class="grow small">${esc(x.nombre)}</span>${x.cambio ? '<span class="badge bad">Cambió</span>' : ''}</a>`).join('')}
-    </div>
+  <div class="grid2">
+    <button class="tile" data-a="ir" data-href="#tema/${n}?s=notas" style="text-align:left"><span class="ic">✍️</span><b>${nNotas} nota${nNotas === 1 ? '' : 's'}</b><span>${dudas.length ? `❓ ${dudas.length} duda${dudas.length > 1 ? 's' : ''} abierta${dudas.length > 1 ? 's' : ''}` : 'Lo que entendiste, la IA, vídeos…'}</span></button>
+    <button class="tile" data-a="ir" data-href="#tema/${n}?s=esquemas" style="text-align:left"><span class="ic">🗺️</span><b>${nEsq} esquema${nEsq === 1 ? '' : 's'}</b><span>Mapas, resumen de una hoja…</span></button>
   </div>
-  <div class="card">
-    <div class="row between"><h3>Pendientes y notas</h3><button class="btn sm" data-a="hojaPendiente" data-t="${n}">+ Añadir</button></div>
-    ${pend.length ? `<ul class="list">${pend.map(itemPendiente).join('')}</ul>` : '<p class="tiny">Vídeos que ver, cosas que mirar, dudas…</p>'}
-  </div>
-  <div class="card">
-    <div class="row between"><h3>Errores (${errs.length})</h3><button class="btn sm" data-a="hojaError" data-t="${n}">+ Añadir</button></div>
-    ${errs.length ? `<ul class="list">${porFecha(errs).map(itemError).join('')}</ul>` : '<p class="tiny">Cada fallo importante, con el concepto que tienes que repasar.</p>'}
-  </div>
-  ${tests.length ? `<div class="card"><h3>Tests con este tema</h3><ul class="list">${tests.slice(0, 8).map(itemTest).join('')}</ul></div>` : ''}
-  <div class="row"><a class="btn grow" href="#tema/${Math.max(1, n - 1)}">‹ ${Math.max(1, n - 1)}</a><a class="btn grow" href="#tema/${Math.min(133, n + 1)}">${Math.min(133, n + 1)} ›</a></div>`;
+  ${fijadas.length ? `<div style="margin-top:12px"><div class="apartado-tit">📌 Para no olvidar</div>${fijadas.slice(0, 4).map((x) => N.tarjetaNota(x)).join('')}</div>` : ''}` + pie;
 };
 
 const itemPendiente = (p) => `<li><button class="btn sm ghost" data-a="togglePendiente" data-id="${p.id}">${p.hecho ? '✅' : '◻️'}</button>
@@ -456,6 +482,8 @@ vistas.mas = () => {
   const errs = db.todos('errores').filter((e) => !e.resuelto).length, pend = db.todos('pendientes').filter((p) => !p.hecho).length;
   const avisos = db.todos('avisos').filter((a) => !a.leido).length, lg = L.logros(D());
   return `${top('Más', false)}<div class="grid2">
+    ${t('#notas', '✍️', 'Mis notas', db.todos('notas').length + ' notas · ' + db.todos('notas').filter((x) => x.tipo === 'duda' && !x.resuelta).length + ' dudas')}
+    ${t('#esquemas', '🗺️', 'Esquemas', db.todos('esquemas').length + ' esquemas')}
     ${t('#supuestos', '🧩', 'Supuesto práctico', db.todos('supuestos').length + ' hechos')}
     ${t('#errores', '📓', 'Cuaderno de errores', errs + ' por repasar')}
     ${t('#pendientes', '🎬', 'Vídeos y pendientes', pend + ' pendientes')}
@@ -530,7 +558,7 @@ vistas.logros = () => {
   return `${top('Logros')}
   <div class="card hero"><div class="row between"><div><div class="tiny">Nivel</div><div class="big">${nv.n}</div></div><div style="text-align:right"><div class="tiny">Racha actual / mejor</div><b style="font-size:1.4rem">🔥 ${rc.actual} / ${rc.mejor}</b></div></div>${barra(nv.prog)}<div class="tiny" style="margin-top:6px">${x} XP · ${nv.falta} para el siguiente nivel</div></div>
   <div class="grid3">${lg.map((l) => `<div class="logro ${l.ok ? '' : 'off'}"><span class="ic">${l.icono}</span><b>${l.nombre}</b><span>${l.desc}</span></div>`).join('')}</div>
-  <p class="tiny">XP: lectura 50 · repaso 20 · 1 por minuto estudiado · test 10 + 1 por acierto · supuesto 120 · error anotado 5 · diario 5.</p>`;
+  <p class="tiny">XP: lectura 50 · repaso 20 · 1 por minuto estudiado · test 10 + 1 por acierto · supuesto 120 · error anotado 5 · diario 5 · nota 5 · esquema 40.</p>`;
 };
 
 vistas.enlaces = () => {
@@ -591,6 +619,7 @@ const hojas = {
     <button class="btn pri block">+1 lectura</button></form>`),
   repaso: (n) => abrirHoja(`<h2>🔁 Repaso del tema ${n}</h2><p class="small">${esc(corto(n))}</p><p class="tiny">Intenta recordar el índice y las ideas clave sin mirar. Luego compruébalo.</p>
     <div class="grid3"><button class="btn ok" data-a="repaso" data-t="${n}" data-nota="bien">Lo sé</button><button class="btn warn" data-a="repaso" data-t="${n}" data-nota="regular">Más o menos</button><button class="btn bad" data-a="repaso" data-t="${n}" data-nota="mal">No me acuerdo</button></div>
+    ${N.notasDe(n).length || N.esquemasDe(n).length ? `<div class="card soft" style="margin-top:10px"><div class="small">Antes de puntuar, repasa lo que apuntaste:</div><div class="row" style="margin-top:8px"><a class="btn sm grow" href="#tema/${n}?s=notas" data-a="cerrar">✍️ ${N.notasDe(n).length} notas</a><a class="btn sm grow" href="#tema/${n}?s=esquemas" data-a="cerrar">🗺️ ${N.esquemasDe(n).length} esquemas</a></div></div>` : ''}
     <a class="btn block ghost" style="margin-top:8px" href="#tema/${n}" data-a="cerrar">Abrir el tema</a>`),
   error: (n) => abrirHoja(`<h2>📓 Nuevo error</h2><form data-form="error">${selTema(n)}
     <label class="f"><span>Concepto a repasar</span><input type="text" name="concepto" required placeholder="p. ej. Plazos del recurso de alzada"></label>
@@ -733,6 +762,8 @@ const formularios = {
   ingles: (f) => { const v = val(f); db.guardar('ajustes', { ...A(), ingles: { titulo: v.titulo, fecha: v.fecha, nota: num(v.nota) } }); toast('Guardado'); },
 };
 
+N.registrar({ vistas, acciones, formularios, ui: { abrirHoja, cerrarHoja, toast, top, vacio } });
+
 /* ===================== Router y eventos ===================== */
 function ruta() {
   const h = location.hash.slice(1) || 'hoy';
@@ -753,6 +784,7 @@ function render() {
     // No repintar mientras escribes en un campo de la página (evita perder el foco)
     if (enfocado && app.contains(enfocado) && /INPUT|TEXTAREA|SELECT/.test(enfocado.tagName) && app.dataset.vista === v + location.hash) { pintarTimer(); return; }
     app.innerHTML = vistas[v](args, q);
+    N.hidratar(app);
     app.dataset.vista = v + location.hash;
     $('#tabs').style.display = v === 'login' ? 'none' : '';
     const tab = { tema: 'temas', simulacro: 'tests', errores: 'tests' }[v] || v;
@@ -772,6 +804,7 @@ document.addEventListener('submit', (e) => {
   e.preventDefault(); formularios[f.dataset.form]?.(f);
 });
 document.addEventListener('input', (e) => {
+  N.onInput(e);
   if (e.target.closest('form[data-form=test]')) previewTest();
   if (e.target.matches('[data-buscar]')) {
     const q = e.target.value.trim().toLowerCase(), out = $('#busqueda');
@@ -781,6 +814,7 @@ document.addEventListener('input', (e) => {
   }
 });
 document.addEventListener('change', (e) => {
+  N.onChange(e);
   const t = e.target;
   if (t.dataset.ajuste) {
     let v = t.value;

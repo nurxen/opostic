@@ -4,7 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 const createClient = (...a) => window.supabase.createClient(...a);
 
-export const COLECCIONES = ['ajustes', 'estados', 'sesiones', 'tests', 'errores', 'pendientes', 'recursos', 'normativa', 'supuestos', 'diario', 'avisos'];
+export const COLECCIONES = ['ajustes', 'estados', 'sesiones', 'tests', 'errores', 'pendientes', 'recursos', 'normativa', 'supuestos', 'diario', 'avisos', 'notas', 'esquemas'];
 
 const LS = 'opostic:v1';
 const configurado = SUPABASE_URL && !SUPABASE_URL.includes('TU-PROYECTO');
@@ -117,6 +117,26 @@ export async function registrarse(email, password) {
   return data;
 }
 export async function salir() { await sincronizar(); await sb.auth.signOut(); cache.usuario = null; guardarLocal(); avisar(); }
+
+// ---- Imágenes de esquemas (Supabase Storage, bucket privado "esquemas") ----
+const urlsFirmadas = {};
+export async function subirImagen(nombre, blob) {
+  if (!sb || !cache.usuario) throw new Error('Entra con tu cuenta para subir fotos');
+  if (!navigator.onLine) throw new Error('Sin conexión');
+  const ruta = `${cache.usuario.id}/${nombre}`;
+  const { error } = await sb.storage.from('esquemas').upload(ruta, blob, { contentType: blob.type || 'image/jpeg', upsert: true });
+  if (error) throw error;
+  return ruta;
+}
+export async function urlImagen(ruta) {
+  const c = urlsFirmadas[ruta];
+  if (c && c.exp > Date.now()) return c.url;
+  const { data, error } = await sb.storage.from('esquemas').createSignedUrl(ruta, 3600);
+  if (error) throw error;
+  urlsFirmadas[ruta] = { url: data.signedUrl, exp: Date.now() + 3500e3 };
+  return data.signedUrl;
+}
+export async function borrarImagen(ruta) { try { if (sb) await sb.storage.from('esquemas').remove([ruta]); } catch { /* da igual */ } }
 
 // ---- Copia de seguridad ----
 export function exportarJSON() {

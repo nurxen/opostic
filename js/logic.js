@@ -206,6 +206,7 @@ export function xp(datos) {
   (datos.tests || []).forEach((t) => { x += 10 + (+t.aciertos || 0); });
   x += (datos.errores || []).length * 5 + (datos.diario || []).length * 5 + (datos.supuestos || []).length * 120;
   x += (datos.pendientes || []).filter((p) => p.hecho).length * 10;
+  x += (datos.notas || []).length * 5 + (datos.esquemas || []).length * 40;
   return x;
 }
 export const nivel = (x) => { const n = Math.floor(Math.sqrt(x / 150)) + 1; const base = 150 * (n - 1) ** 2, sig = 150 * n ** 2; return { n, prog: (x - base) / (sig - base), falta: sig - x }; };
@@ -247,6 +248,11 @@ export function logros(datos) {
     ['supuesto', '🧩', 'Primer supuesto', 'Haz un supuesto práctico', (datos.supuestos || []).length >= 1],
     ['aprobado', '🏆', 'Aprobado en simulacro', 'Nota estimada ≥ 30', (notaEstimada(datos.tests || []) || {}).nota >= 30],
     ['diario', '💜', 'Me escucho', '14 días en el diario', (datos.diario || []).length >= 14],
+    ['nota1', '✍️', 'Primera nota', 'Escribe una nota en un tema', (datos.notas || []).length >= 1],
+    ['notas50', '🗂️', 'Cuaderno lleno', '50 notas escritas', (datos.notas || []).length >= 50],
+    ['esq1', '🧠', 'Primer esquema', 'Haz un esquema visual', (datos.esquemas || []).length >= 1],
+    ['esq20', '🗺️', 'Cartógrafa', '20 esquemas hechos', (datos.esquemas || []).length >= 20],
+    ['dudas', '🔓', 'Sin dudas', 'Resuelve 10 dudas', (datos.notas || []).filter((n) => n.tipo === 'duda' && n.resuelta).length >= 10],
   ];
   return L.map(([id, icono, nombre, desc, ok]) => ({ id, icono, nombre, desc, ok: !!ok }));
 }
