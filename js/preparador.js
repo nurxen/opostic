@@ -244,7 +244,7 @@ function seccionInicio() {
   return `
   ${pc ? `<div class="card hero"><div class="tiny">${pc.enCurso ? '🔴 En curso' : 'Próxima clase'} · horario provisional</div><h2 style="color:#fff;margin:4px 0">${esc(nombreGrupo(pc.grupo))} · ${pc.hoy ? 'hoy' : fLarga(pc.fecha)} ${pc.ini}${pc.fin !== '¿?' ? '–' + pc.fin : ''}</h2><div class="tiny">${esc(pc.que)}</div>
     <div class="row wrap" style="margin-top:10px">${p.zoom ? `<a class="btn white sm" href="${esc(p.zoom)}" target="_blank" rel="noopener">🎥 Entrar a Zoom</a>${p.zoom_id ? `<span class="tiny">ID ${esc(p.zoom_id)}${p.zoom_pass ? ' · clave ' + esc(p.zoom_pass) : ''}</span>` : ''}` : '<button class="btn white sm" data-a="prepPrivado">🔒 Añadir enlace de Zoom</button>'}</div></div>` : ''}
-  ${deHoy.length ? `<div class="card"><h2>Clases de hoy</h2><ul class="list">${deHoy.map((c) => `<li><span class="h-clase g-${c.grupo.toLowerCase()} mini"><b>${c.grupo === 'Golfa' ? '🌙' : c.grupo}</b></span><div class="grow small"><b>${c.ini}${c.fin !== '¿?' ? '–' + c.fin : ''}</b> · ${esc(c.que)}</div>${btnClase(c)}</li>`).join('')}</ul></div>` : ''}
+  ${deHoy.length ? `<div class="card clases-hoy"><h2>Clases de hoy</h2><ul class="list">${deHoy.map((c) => `<li><span class="h-clase g-${c.grupo.toLowerCase()} mini"><b>${c.grupo === 'Golfa' ? '🌙' : c.grupo}</b></span><div class="grow small"><b>${c.ini}${c.fin !== '¿?' ? '–' + c.fin : ''}</b> · ${esc(c.que)}</div>${btnClase(c)}</li>`).join('')}</ul></div>` : ''}
   <div class="card">${tiraSemana(hoy)}</div>
   <div class="grid2" style="margin-bottom:12px">
     <button class="btn pri" data-a="prepClase">🎓 Registrar clase</button>

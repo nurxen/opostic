@@ -798,6 +798,7 @@ function render() {
     app.innerHTML = vistas[v](args, q);
     N.hidratar(app);
     app.dataset.vista = v + location.hash;
+    document.body.dataset.vista = v; document.body.dataset.s = q.s || '';
     $('#tabs').style.display = v === 'login' ? 'none' : '';
     const tab = { tema: 'temas', simulacro: 'tests', errores: 'tests', supuestos: 'preparador' }[v] || v;
     document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab || (a.dataset.tab === 'mas' && !['hoy', 'temas', 'tests', 'preparador', 'plan'].includes(tab))));

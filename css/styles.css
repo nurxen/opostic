@@ -330,3 +330,60 @@ nav.tabs a { font-size: .66rem; letter-spacing: -.01em; }
 .frente-acc .btn { font-size: .8rem; min-height: 36px; }
 .frente-cab { flex-wrap: wrap; row-gap: 0; } .frente-cab i { margin-left: 0; width: 100%; }
 .frente .tiny { overflow-wrap: anywhere; }
+
+/* ============ Versión ordenador (pantallas anchas) ============
+   En el móvil no cambia nada: todo esto solo se aplica a partir de 1000 px de ancho. */
+.nav-marca { display: none; }
+@media (min-width: 1000px) {
+  body { padding: 0 0 0 232px; }
+  main { max-width: 1280px; padding: 26px 36px 40px; }
+  .has-timer main { padding-top: 70px; }
+
+  /* Menú lateral en lugar de la barra de abajo */
+  nav.tabs { top: 0; bottom: 0; right: auto; width: 232px; flex-direction: column; justify-content: flex-start; gap: 4px;
+    padding: 22px 14px; border-top: 0; border-right: 1px solid var(--line); background: var(--bg2); }
+  nav.tabs a { flex: none; display: flex; align-items: center; gap: 12px; text-align: left; font-size: .98rem; font-weight: 650; padding: 11px 14px; border-radius: 12px; color: var(--tx2); }
+  nav.tabs a .ic { display: inline; font-size: 1.25rem; line-height: 1; }
+  nav.tabs a:hover { background: var(--bg3); }
+  nav.tabs a.on { background: var(--acc2); color: var(--acc); }
+  .nav-marca { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 0 10px 18px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .nav-marca span { grid-row: span 2; font-size: 1.8rem; } .nav-marca b { font-size: 1.15rem; } .nav-marca small { color: var(--tx3); font-size: .78rem; }
+
+  /* Contenido en columnas (tipo panel), sin cortar tarjetas */
+  body:is([data-vista=hoy], [data-vista=tests], [data-vista=plan], [data-vista=preparador], [data-vista=temas], [data-vista=supuestos],
+    [data-vista=diario], [data-vista=ajustes], [data-vista=errores], [data-vista=pendientes], [data-vista=normativa], [data-vista=avisos],
+    [data-vista=enlaces], [data-vista=ingles], [data-vista=esquemas], [data-vista=notas]) main,
+  body[data-vista=tema]:not([data-s=esquemas]) main { column-count: 2; column-gap: 18px; }
+  main > * { break-inside: avoid; }
+  main > .card, main > .nota, main > .apartado { display: inline-block; width: 100%; vertical-align: top; }
+  main > :is(.top, .chips, .tabs-tema, .leyenda-est, .hero, .frentes, .row, .grid2, .grid3, input, #busqueda) { column-span: all; }
+  main > .card:has(.horario, .semana, .esq-tabla), main > .card.clases-hoy { column-span: all; display: block; }
+  main > .card.hero { display: block; }
+  .top h1 { font-size: 2rem; }
+
+  /* Hoy: los dos frentes más amplios */
+  .frentes { gap: 18px; } .frente { padding: 18px; } .frente-dato b { font-size: 1.7rem; }
+  .frente-cab i { width: auto; margin-left: auto; }
+
+  /* Horario semanal en columnas por día */
+  .horario { flex-direction: row; align-items: stretch; }
+  .h-dia { flex: 1; flex-direction: column; align-items: stretch; }
+  .h-nombre { width: auto; text-align: center; }
+  .h-clases { flex-direction: column; }
+  .h-clase { min-width: 0; }
+  .semana { gap: 8px; } .s-clase { font-size: .8rem; padding: 7px 2px; } .s-clase i { font-size: .72rem; }
+
+  /* Ventanas emergentes centradas */
+  .sheet-bg { align-items: center; }
+  .sheet { max-width: 680px; border-radius: 22px; padding: 18px 24px 24px; max-height: 88vh; }
+  .sheet .grab { display: none; }
+  .toast { bottom: 28px; left: calc(50% + 116px); }
+  .timer-pill { left: calc(50% + 116px); }
+
+  .heat { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+  .mapa-scroll { max-height: 75vh; }
+  .tipos-nota { grid-template-columns: repeat(8, 1fr); }
+}
+@media (min-width: 1600px) {
+  body[data-vista=notas] main, body[data-vista=tema][data-s=notas] main, body[data-vista=mas] main { column-count: 3; }
+}
