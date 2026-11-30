@@ -4,7 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 const createClient = (...a) => window.supabase.createClient(...a);
 
-export const COLECCIONES = ['ajustes', 'estados', 'sesiones', 'tests', 'errores', 'pendientes', 'recursos', 'normativa', 'supuestos', 'diario', 'avisos', 'notas', 'esquemas'];
+export const COLECCIONES = ['ajustes', 'estados', 'sesiones', 'tests', 'errores', 'pendientes', 'recursos', 'normativa', 'supuestos', 'diario', 'avisos', 'notas', 'esquemas', 'preparador'];
 
 const LS = 'opostic:v1';
 const configurado = SUPABASE_URL && !SUPABASE_URL.includes('TU-PROYECTO');

@@ -2,6 +2,7 @@ import * as db from './db.js';
 import { TEMAS, BLOQUES, bloqueDe, corto, ACTUALIZADOS_31_1, ordenEstudio, NORMATIVA_INICIAL, ENLACES } from './temas.js';
 import * as L from './logic.js';
 import * as N from './notas.js';
+import * as P from './preparador.js';
 
 const { hoyISO, addDias, diasEntre } = L;
 const $ = (s, r = document) => r.querySelector(s);
@@ -163,6 +164,8 @@ vistas.hoy = () => {
     <div class="sep"></div>
     <div class="row between tiny"><span>${x} XP</span><span>Nivel ${nv.n + 1} en ${nv.falta} XP</span></div>${barra(nv.prog)}
   </div>
+
+  ${P.tarjetaHoy()}
 
   ${!diarioHoy ? formDiario(hoy, null, true) : ''}
 
@@ -482,6 +485,7 @@ vistas.mas = () => {
   const errs = db.todos('errores').filter((e) => !e.resuelto).length, pend = db.todos('pendientes').filter((p) => !p.hecho).length;
   const avisos = db.todos('avisos').filter((a) => !a.leido).length, lg = L.logros(D());
   return `${top('Más', false)}<div class="grid2">
+    ${t('#preparador', '🎓', 'Preparador', 'Horario, tarifas, fechas, dudas')}
     ${t('#notas', '✍️', 'Mis notas', db.todos('notas').length + ' notas · ' + db.todos('notas').filter((x) => x.tipo === 'duda' && !x.resuelta).length + ' dudas')}
     ${t('#esquemas', '🗺️', 'Esquemas', db.todos('esquemas').length + ' esquemas')}
     ${t('#supuestos', '🧩', 'Supuesto práctico', db.todos('supuestos').length + ' hechos')}
@@ -537,7 +541,7 @@ vistas.supuestos = () => {
   <div class="grid3" style="margin-bottom:12px"><div class="kpi"><b>${lista.length}</b><span>hechos</span></div><div class="kpi"><b>${m('nota1')}</b><span>media 1.ª parte /50</span></div><div class="kpi"><b>${m('nota2')}</b><span>media análisis /30</span></div></div>
   <div class="card soft small">${sp.activo ? `Ritmo actual: ${sp.porSemana} por semana.` : `Empiezas el ${fFecha(sp.empieza, { day: 'numeric', month: 'long' })}. Antes puedes leer volcados para ver cómo son.`} 1.ª parte: 4 h (mín. 25/50) · análisis: 1 h (mín. 15/30) · lectura ante el tribunal.</div>
   <div class="row" style="margin:12px 0"><a class="btn grow" href="https://drive.google.com/drive/folders/1NRc1pcqt53SorUaOXAISC8i4LZ6Z068y" target="_blank" rel="noopener">🗂️ Volcados</a><a class="btn grow" href="https://drive.google.com/drive/folders/1vaIveWoewakJK1RTyH2yOenwmnBJjePp" target="_blank" rel="noopener">🔎 Análisis</a></div>
-  <div class="card">${lista.length ? `<ul class="list">${lista.map((s) => `<li><div class="grow"><div class="small"><b>${esc(s.titulo || 'Supuesto')}</b></div><div class="tiny">${fFecha(s.fecha)} · ${s.min1 ? s.min1 + ' min' : ''}${s.min2 ? ' + ' + s.min2 + ' min' : ''}${s.leido ? ' · leído en voz alta' : ''}</div>${s.notas ? `<div class="tiny">${esc(s.notas)}</div>` : ''}</div>
+  <div class="card">${lista.length ? `<ul class="list">${lista.map((s) => `<li><div class="grow"><div class="small"><b>${esc(s.titulo || 'Supuesto')}</b></div><div class="tiny">${s.origen === 'preparador' ? '🎓 Preparador · ' : ''}${fFecha(s.fecha)} · ${s.min1 ? s.min1 + ' min' : ''}${s.min2 ? ' + ' + s.min2 + ' min' : ''}${s.leido ? ' · leído en voz alta' : ''}</div>${s.notas ? `<div class="tiny">${esc(s.notas)}</div>` : ''}</div>
     <div style="text-align:right"><b>${s.nota1 ?? '—'}</b><span class="tiny">/50</span><br><b>${s.nota2 ?? '—'}</b><span class="tiny">/30</span></div><button class="btn sm ghost" data-a="borrar" data-col="supuestos" data-id="${s.id}">🗑</button></li>`).join('')}</ul>` : vacio('🧩', 'Registra cada volcado que hagas: tiempo y tu autoevaluación.')}</div>`;
 };
 
@@ -634,6 +638,7 @@ const hojas = {
     <label class="f"><span>Enlace</span><input type="url" name="url" required placeholder="https://drive.google.com/…"></label><button class="btn pri block">Guardar</button></form>`),
   supuesto: () => abrirHoja(`<h2>🧩 Registrar supuesto</h2><form data-form="supuesto">
     <div class="grid2"><label class="f"><span>Fecha</span><input type="date" name="fecha" value="${hoyISO()}"></label><label class="f"><span>Volcado / tema</span><input type="text" name="titulo" placeholder="Volcado 2023 · opción B"></label></div>
+    <label class="f"><span>Con quién</span><select name="origen"><option value="propio">Por mi cuenta</option><option value="preparador">Con el preparador (caso o subcaso)</option></select></label>
     <div class="grid2"><label class="f"><span>Minutos 1.ª parte</span><input type="number" name="min1" placeholder="240"></label><label class="f"><span>Minutos análisis</span><input type="number" name="min2" placeholder="60"></label>
     <label class="f"><span>Autoevaluación /50</span><input type="number" step="0.5" min="0" max="50" name="nota1"></label><label class="f"><span>Análisis /30</span><input type="number" step="0.5" min="0" max="30" name="nota2"></label></div>
     <label class="row small"><input type="checkbox" name="leido"> Lo he leído en voz alta (simulando el tribunal)</label>
@@ -752,7 +757,7 @@ const formularios = {
   recurso: (f) => { const v = val(f); db.guardar('recursos', { tema: +f.dataset.t, tipo: v.tipo, titulo: v.titulo, url: v.url }); cerrarHoja(); },
   supuesto: (f) => {
     const v = val(f);
-    db.guardar('supuestos', { fecha: v.fecha, titulo: v.titulo, min1: num(v.min1), min2: num(v.min2), nota1: num(v.nota1), nota2: num(v.nota2), leido: !!v.leido, notas: v.notas });
+    db.guardar('supuestos', { fecha: v.fecha, titulo: v.titulo, min1: num(v.min1), min2: num(v.min2), nota1: num(v.nota1), nota2: num(v.nota2), leido: !!v.leido, notas: v.notas, origen: v.origen || 'propio' });
     db.guardar('sesiones', { fecha: new Date(v.fecha + 'T12:00').toISOString(), tema: null, tipo: 'supuesto', minutos: (num(v.min1) || 0) + (num(v.min2) || 0) });
     cerrarHoja(); toast('🧩 Supuesto registrado. +120 XP');
   },
@@ -763,6 +768,7 @@ const formularios = {
 };
 
 N.registrar({ vistas, acciones, formularios, ui: { abrirHoja, cerrarHoja, toast, top, vacio } });
+P.registrar({ vistas, acciones, formularios, ui: { abrirHoja, cerrarHoja, toast, top, vacio } });
 
 /* ===================== Router y eventos ===================== */
 function ruta() {

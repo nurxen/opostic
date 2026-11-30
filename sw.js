@@ -1,6 +1,6 @@
 // Service worker: la app funciona sin conexión (los datos se sincronizan al volver la red).
-const VERSION = 'opostic-v2';
-const BASE = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/db.js', 'js/logic.js', 'js/temas.js', 'js/notas.js', 'js/config.js',
+const VERSION = 'opostic-v3';
+const BASE = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/db.js', 'js/logic.js', 'js/temas.js', 'js/notas.js', 'js/preparador.js', 'js/config.js',
   'js/vendor/supabase.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
