@@ -198,29 +198,71 @@ const PRIV = [
 const priv = () => db.uno('preparador', 'privado') || {};
 
 /* ===================== Vista ===================== */
-const PESTANAS = [['inicio', '🏠 Inicio'], ['horario', '🗓️ Horario'], ['fechas', '📆 Fechas'], ['tarifas', '💶 Tarifas'], ['metodo', '🎓 Preparador'], ['ingles', '🇬🇧 Inglés'], ['consejos', '💡 Consejos'], ['dudas', '❓ Dudas']];
+const PESTANAS = [['inicio', '📍 Semana'], ['horario', '🗓️ Horario'], ['fechas', '📆 Fechas'], ['tarifas', '💶 Tarifas'], ['metodo', '🎓 Preparador'], ['ingles', '🇬🇧 Inglés'], ['consejos', '💡 Consejos'], ['dudas', '❓ Dudas']];
+
+// Clases del horario para un día, con si ya las has registrado (nunca se marcan solas)
+export function clasesDelDia(iso) {
+  if (iso < INICIO_HORARIO) return [];
+  const d = new Date(iso + 'T12:00:00').getDay();
+  const hechas = db.todos('sesiones').filter((s) => s.tipo === 'clase' && (s.fecha_clase || (s.fecha || '').slice(0, 10)) === iso);
+  return CLASES.filter((c) => c.dia === d).sort((a, b) => a.ini.localeCompare(b.ini))
+    .map((c) => ({ ...c, fecha: iso, hecha: hechas.some((s) => s.grupo === c.grupo) }));
+}
+const addDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const lunesDe = (iso) => addDias(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7));
+const nombreGrupo = (g) => (g === 'Golfa' ? 'Sesión golfa' : g);
+const btnClase = (c) => c.hecha ? '<span class="badge ok">✅ Hecha</span>'
+  : `<button class="btn sm" data-a="prepClase" data-grupo="${c.grupo}" data-fecha="${c.fecha}" data-min="${minutosClase(c)}">✓ Fui</button>`;
+
+export function semanaClases(hoy = hoyISO()) {
+  const lun = lunesDe(hoy), dias = [];
+  for (let k = 0; k < 7; k++) { const iso = addDias(lun, k); dias.push({ iso, cs: clasesDelDia(iso) }); }
+  const total = dias.reduce((a, d) => a + d.cs.length, 0), hechas = dias.reduce((a, d) => a + d.cs.filter((c) => c.hecha).length, 0);
+  return { dias, total, hechas };
+}
+function tiraSemana(hoy = hoyISO()) {
+  const { dias, total, hechas } = semanaClases(hoy);
+  return `<div class="row between"><h2>Esta semana</h2>${chipEstado('h-provisional', 'pend')}</div><div class="tiny">${hechas}/${total} clases registradas</div>
+  <div class="semana">${dias.map(({ iso, cs }) => {
+    const nd = new Date(iso + 'T12:00:00');
+    return `<div class="s-dia ${iso === hoy ? 'hoy' : ''} ${iso < hoy ? 'pasado' : ''}"><div class="s-cab"><span>${DIAS[nd.getDay()].slice(0, 2)}</span><b>${nd.getDate()}</b></div>
+      ${cs.map((c) => `<button class="s-clase g-${c.grupo.toLowerCase()} ${c.hecha ? 'hecha' : ''}" data-a="prepClase" data-grupo="${c.grupo}" data-fecha="${c.fecha}" data-min="${minutosClase(c)}" title="${esc(c.que)}">${c.hecha ? '✓ ' : ''}${c.grupo === 'Golfa' ? '🌙' : c.grupo}<i>${c.ini}</i></button>`).join('') || '<span class="s-libre">—</span>'}</div>`;
+  }).join('')}</div>
+  <p class="tiny" style="margin:6px 0 0">Toca una clase cuando hayas ido o visto la grabación para registrarla.</p>`;
+}
 
 function seccionInicio() {
-  const p = priv(), pc = proximaClase();
-  const dudasAbiertas = DUDAS.filter(([id]) => !(db.uno('preparador', 'duda-' + id) || {}).resuelta).length + db.todos('preparador').filter((x) => x.tipo === 'duda' && !x.resuelta).length;
+  const p = priv(), pc = proximaClase(), hoy = hoyISO();
+  const abiertas = [...DUDAS.filter(([id]) => !(db.uno('preparador', 'duda-' + id) || {}).resuelta).map(([, q]) => q), ...db.todos('preparador').filter((x) => x.tipo === 'duda' && !x.resuelta).map((x) => x.texto)];
   const clases = db.todos('sesiones').filter((s) => s.tipo === 'clase');
   const hClases = clases.reduce((a, s) => a + (+s.minutos || 0), 0) / 60;
-  const supPrep = db.todos('supuestos').filter((s) => s.origen === 'preparador').length;
+  const sup = db.todos('supuestos').filter((s) => s.origen === 'preparador');
+  const deHoy = clasesDelDia(hoy);
   const enlace = (k, ic, txt) => (p[k] ? `<a class="pill-link" href="${esc(p[k])}" target="_blank" rel="noopener"><span>${ic}</span><span class="grow small">${txt}</span>›</a>` : '');
   const hayEnlaces = PRIV.some(([k]) => p[k]);
+  const urgentes = URGENTE.filter((u) => !u[4] || hoy <= u[4]);
   return `
-  ${pc ? `<div class="card hero"><div class="tiny">Próxima clase · horario provisional</div><h2 style="color:#fff;margin:4px 0">${pc.enCurso ? '🔴 Ahora: ' : ''}${esc(pc.grupo === 'Golfa' ? 'Sesión golfa' : pc.grupo)} · ${pc.hoy ? 'hoy' : fLarga(pc.fecha)} ${pc.ini}${pc.fin !== '¿?' ? '–' + pc.fin : ''}</h2><div class="tiny">${esc(pc.que)}</div>
-    ${p.zoom ? `<a class="btn white sm" style="margin-top:10px" href="${esc(p.zoom)}" target="_blank" rel="noopener">🎥 Entrar a Zoom</a>${p.zoom_id ? `<span class="tiny" style="margin-left:8px">ID ${esc(p.zoom_id)}${p.zoom_pass ? ' · clave ' + esc(p.zoom_pass) : ''}</span>` : ''}` : ''}</div>` : ''}
-  <div class="card"><h2>🚨 Lo urgente</h2>${lista(URGENTE.filter((u) => !u[4] || hoyISO() <= u[4]))}</div>
-  <div class="grid3" style="margin-bottom:12px">
-    <a class="kpi" href="#preparador?s=dudas" style="color:var(--tx)"><b>${dudasAbiertas}</b><span>dudas abiertas</span></a>
-    <div class="kpi"><b>${clases.length}</b><span>clases registradas${hClases ? ' · ' + hClases.toFixed(0) + ' h' : ''}</span></div>
-    <a class="kpi" href="#supuestos" style="color:var(--tx)"><b>${supPrep}</b><span>supuestos con él</span></a>
+  ${pc ? `<div class="card hero"><div class="tiny">${pc.enCurso ? '🔴 En curso' : 'Próxima clase'} · horario provisional</div><h2 style="color:#fff;margin:4px 0">${esc(nombreGrupo(pc.grupo))} · ${pc.hoy ? 'hoy' : fLarga(pc.fecha)} ${pc.ini}${pc.fin !== '¿?' ? '–' + pc.fin : ''}</h2><div class="tiny">${esc(pc.que)}</div>
+    <div class="row wrap" style="margin-top:10px">${p.zoom ? `<a class="btn white sm" href="${esc(p.zoom)}" target="_blank" rel="noopener">🎥 Entrar a Zoom</a>${p.zoom_id ? `<span class="tiny">ID ${esc(p.zoom_id)}${p.zoom_pass ? ' · clave ' + esc(p.zoom_pass) : ''}</span>` : ''}` : '<button class="btn white sm" data-a="prepPrivado">🔒 Añadir enlace de Zoom</button>'}</div></div>` : ''}
+  ${deHoy.length ? `<div class="card"><h2>Clases de hoy</h2><ul class="list">${deHoy.map((c) => `<li><span class="h-clase g-${c.grupo.toLowerCase()} mini"><b>${c.grupo === 'Golfa' ? '🌙' : c.grupo}</b></span><div class="grow small"><b>${c.ini}${c.fin !== '¿?' ? '–' + c.fin : ''}</b> · ${esc(c.que)}</div>${btnClase(c)}</li>`).join('')}</ul></div>` : ''}
+  <div class="card">${tiraSemana(hoy)}</div>
+  <div class="grid2" style="margin-bottom:12px">
+    <button class="btn pri" data-a="prepClase">🎓 Registrar clase</button>
+    <button class="btn" data-a="hojaSupuesto">🧩 Registrar supuesto</button>
   </div>
+  <div class="grid3" style="margin-bottom:12px">
+    <div class="kpi"><b>${clases.length}</b><span>clases · ${hClases.toFixed(0)} h</span></div>
+    <a class="kpi" href="#supuestos" style="color:var(--tx)"><b>${sup.length}</b><span>supuestos con él</span></a>
+    <a class="kpi" href="#preparador?s=dudas" style="color:var(--tx)"><b>${abiertas.length}</b><span>dudas abiertas</span></a>
+  </div>
+  ${abiertas.length ? `<div class="card"><div class="row between"><h2>❓ Para preguntarle</h2><a class="tiny" href="#preparador?s=dudas">Ver todas ›</a></div>
+    <ul class="list">${abiertas.slice(0, 3).map((q) => `<li class="small">${esc(q)}</li>`).join('')}</ul>
+    <button class="btn block" style="margin-top:6px" data-a="prepMensaje">📋 Copiar mensaje con las ${abiertas.length} dudas</button></div>` : ''}
+  ${urgentes.length ? `<div class="card"><h2>🚨 Lo urgente</h2>${lista(urgentes)}</div>` : ''}
   <div class="card"><div class="row between"><h2>🔒 Enlaces privados</h2><button class="btn sm" data-a="prepPrivado">${hayEnlaces ? '✏️ Editar' : '+ Añadir'}</button></div>
     ${hayEnlaces ? `<div style="margin-top:8px">${enlace('zoom', '🎥', 'Sala de Zoom' + (p.zoom_id ? ' · ID ' + esc(p.zoom_id) : ''))}${enlace('telegram', '✈️', 'Grupo de Telegram de preentrada')}${enlace('drive', '🗂️', 'Grabaciones (Drive)')}${enlace('drive_gsi', '🎬', 'Clases de muestra de GSI')}${p.contacto ? `<div class="pill-link"><span>📞</span><span class="grow small">${esc(p.nombre || 'Preparador')} · ${esc(p.contacto)}</span></div>` : ''}</div>`
       : '<p class="small muted">Zoom, Telegram, Drive y contacto. Pégalos aquí una vez: se guardan solo en tu cuenta de Supabase, no en el código público de GitHub.</p>'}</div>
-  <div class="card soft small">Este apartado es de <b>referencia</b>: no cuenta ninguna clase ni hora como hecha. Cuando vayas a una clase o veas su grabación, regístrala en <a href="#preparador?s=horario">Horario</a>. Actualizado el ${ACTUALIZADO}.</div>`;
+  <p class="tiny">Información de referencia (horario, fechas, tarifas…) en las pestañas de arriba. Actualizado el ${ACTUALIZADO}.</p>`;
 }
 
 function seccionHorario() {
@@ -296,12 +338,22 @@ function vista(args, q) {
   ${cuerpo()}`;
 }
 
-// Tarjeta para la pantalla Hoy
-export function tarjetaHoy() {
-  const pc = proximaClase(); if (!pc) return '';
-  const p = priv();
-  return `<a class="card row" href="#preparador" style="color:var(--tx)"><span style="font-size:1.6rem">🎓</span><div class="grow"><div class="tiny">Próxima clase${pc.hoy ? '' : ''} · horario provisional</div><b>${pc.enCurso ? '🔴 Ahora · ' : ''}${pc.grupo === 'Golfa' ? 'Sesión golfa' : pc.grupo} · ${pc.hoy ? 'hoy' : fLarga(pc.fecha)} ${pc.ini}</b></div>${p.zoom && pc.hoy ? '<span class="badge acc">Zoom</span>' : '›'}</a>`;
+// Tarjeta «Supuesto · preparador» para la pantalla Hoy
+export function frenteHoy() {
+  const pc = proximaClase(), p = priv(), { total, hechas } = semanaClases();
+  const sup = db.todos('supuestos').filter((s) => s.origen === 'preparador').length;
+  return `<div class="card frente" style="--c:var(--g-a1)"><a href="#preparador" class="frente-cab"><span>🎓</span><b>Supuesto</b><i>con preparador ›</i></a>
+    ${pc ? `<div class="frente-dato"><small>${pc.enCurso ? '🔴 Ahora' : 'Próxima clase'}</small><b>${esc(nombreGrupo(pc.grupo))} ${pc.hoy ? 'hoy' : fLarga(pc.fecha)}</b><span>${pc.ini}${pc.fin !== '¿?' ? '–' + pc.fin : ''}</span></div>` : '<div class="frente-dato"><small>Sin clases en el horario</small></div>'}
+    <div class="tiny">${hechas}/${total} clases esta semana · ${sup} supuestos</div>
+    <div class="frente-acc">${p.zoom && pc && pc.hoy ? `<a class="btn sm pri" href="${esc(p.zoom)}" target="_blank" rel="noopener">🎥 Zoom</a>` : '<a class="btn sm pri" href="#preparador">Semana</a>'}<button class="btn sm" data-a="prepClase">✓ Clase</button></div></div>`;
 }
+// Clases de hoy para la lista «Hoy toca»
+export function itemsHoy(hoy = hoyISO()) {
+  return clasesDelDia(hoy).map((c) => `<li><span class="tnum g-${c.grupo.toLowerCase()}" style="color:#fff">${c.grupo === 'Golfa' ? '🌙' : '🎓'}</span>
+    <div class="grow"><div class="small"><b>Clase ${esc(nombreGrupo(c.grupo))}</b> · ${c.ini}${c.fin !== '¿?' ? '–' + c.fin : ''}</div><div class="tiny">${esc(c.que)} · horario provisional</div></div>${btnClase(c)}</li>`).join('');
+}
+export const hayClaseHoy = (hoy = hoyISO()) => clasesDelDia(hoy).length > 0;
+export const claseHechaHoy = (hoy = hoyISO()) => clasesDelDia(hoy).some((c) => c.hecha);
 
 /* ===================== Hojas ===================== */
 function hojaPrivado() {
@@ -310,13 +362,15 @@ function hojaPrivado() {
   <form data-form="prepPrivado">${PRIV.map(([k, et, tipo, ph]) => `<label class="f"><span>${et}</span><input type="${tipo}" name="${k}" value="${esc(p[k])}" placeholder="${esc(ph)}" autocomplete="off"></label>`).join('')}
   <button class="btn pri block">Guardar</button></form>`);
 }
-function hojaClase() {
-  const pc = proximaClase(new Date(Date.now() - 3 * 3600e3));
-  const hoy = hoyISO();
+function hojaClase(el) {
+  const ds = (el && el.dataset) || {};
+  if (el && el.classList && el.classList.contains('hecha')) return ui.toast('✅ Esa clase ya está registrada');
+  const pc = ds.grupo ? { grupo: ds.grupo, fin: '', ini: '' } : proximaClase(new Date(Date.now() - 3 * 3600e3));
+  const hoy = ds.fecha || hoyISO();
   ui.abrirHoja(`<h2>Registrar clase</h2><form data-form="prepClase">
     <div class="grid2"><label class="f"><span>Fecha</span><input type="date" name="fecha" value="${hoy}"></label>
     <label class="f"><span>Grupo</span><select name="grupo">${['GSI', 'A1', 'Golfa', 'TAI'].map((g) => `<option ${pc && pc.grupo === g ? 'selected' : ''}>${g}</option>`).join('')}</select></label></div>
-    <div class="grid2"><label class="f"><span>Minutos</span><input type="number" name="minutos" min="1" value="${pc ? minutosClase(pc) : 120}"></label>
+    <div class="grid2"><label class="f"><span>Minutos</span><input type="number" name="minutos" min="1" value="${ds.min || (pc && pc.ini ? minutosClase(pc) : 120)}"></label>
     <label class="f"><span>Tema (opcional)</span><input type="number" name="tema" min="1" max="133"></label></div>
     <label class="f"><span>De qué fue</span><input type="text" name="nota" placeholder="Casos de uso, dimensionamiento wifi…"></label>
     <label class="row small" style="margin-bottom:10px"><input type="checkbox" name="grabacion"> La he visto en grabación</label>
@@ -354,7 +408,7 @@ export function registrar({ vistas, acciones, formularios, ui: u }) {
     prepPrivado: (f) => { const v = Object.fromEntries(new FormData(f).entries()); Object.keys(v).forEach((k) => (v[k] = v[k].trim())); db.guardar('preparador', { ...priv(), ...v, id: 'privado' }); ui.cerrarHoja(); ui.toast('🔒 Guardado en tu cuenta'); },
     prepClase: (f) => {
       const v = Object.fromEntries(new FormData(f).entries());
-      db.guardar('sesiones', { fecha: new Date(v.fecha + 'T' + new Date().toTimeString().slice(0, 8)).toISOString(), tipo: 'clase', grupo: v.grupo, minutos: +v.minutos || 0, tema: v.tema ? +v.tema : null, nota: v.nota.trim(), grabacion: !!v.grabacion });
+      db.guardar('sesiones', { fecha: new Date(v.fecha + 'T' + new Date().toTimeString().slice(0, 8)).toISOString(), fecha_clase: v.fecha, tipo: 'clase', grupo: v.grupo, minutos: +v.minutos || 0, tema: v.tema ? +v.tema : null, nota: v.nota.trim(), grabacion: !!v.grabacion });
       ui.cerrarHoja(); ui.toast(`🎓 Clase registrada. +${+v.minutos || 0} XP`);
     },
     prepTexto: (f) => {

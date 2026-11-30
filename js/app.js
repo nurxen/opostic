@@ -123,6 +123,9 @@ vistas.hoy = () => {
     ['Haz un test (aunque sea corto)', datos.tests.some((t) => (t.fecha || '').startsWith(hoy))],
     ['Apunta cómo estás en el diario', !!diarioHoy],
   ];
+  if (P.hayClaseHoy(hoy)) misiones.splice(2, 0, ['Ve a clase o mira la grabación', P.claseHechaHoy(hoy)]);
+  const testsSemana = datos.tests.filter((t) => (t.fecha || '') >= addDias(hoy, -6));
+  const pregSemana = testsSemana.reduce((a, t) => a + (+t.aciertos || 0) + (+t.fallos || 0) + (+t.blancas || 0), 0);
   const avisos = db.todos('avisos').filter((a) => !a.leido);
   const nuevos = r.siguientes.slice(0, Math.max(1, r.temasHoy));
   const sp = L.planSupuesto(aj);
@@ -137,6 +140,14 @@ vistas.hoy = () => {
     <div class="row between tiny" style="margin-top:6px"><span>${leidos}/133 temas leídos</span><span>${r.temasSemana} temas/semana para llegar</span></div>
   </div>
 
+  <div class="grid2 frentes">
+    <div class="card frente" style="--c:var(--acc)"><a href="#tests" class="frente-cab"><span>🎯</span><b>Test</b><i>por tu cuenta ›</i></a>
+      <div class="frente-dato"><small>Nota estimada</small><b>${nota ? nota.nota : '—'}<em>/60</em></b><span>${nota ? (nota.nota >= 30 ? '✅ aprobado' : 'mínimo 30') : 'sin tests aún'}</span></div>
+      <div class="tiny">${testsSemana.length} tests esta semana${pregSemana ? ' · ' + pregSemana + ' preg.' : ''} · 🔁 ${vencidos.length} repasos</div>
+      <div class="frente-acc"><button class="btn sm pri" data-a="hojaTest">+ Test</button><a class="btn sm" href="#temas">Temas</a></div></div>
+    ${P.frenteHoy()}
+  </div>
+
   <div class="card">
     <h2>¿Te cuesta arrancar?</h2>
     <p class="muted small" style="margin:0 0 10px">No tienes que estudiar todo hoy. Solo 25 minutos de una cosa concreta. Después decides si sigues.</p>
@@ -147,6 +158,7 @@ vistas.hoy = () => {
     <div class="row between"><h2>Hoy toca</h2><span class="tiny">${fHoras(minHoy)} de ${objHoy ? objHoy + ' h' : 'descanso'}</span></div>
     ${barra(objHoy ? minHoy / (objHoy * 60) : 0)}
     <ul class="list" style="margin-top:8px">
+      ${P.itemsHoy(hoy)}
       ${vencidos.slice(0, 6).map((e) => `<li><a class="tnum cell ${nivelColor(e.tema, estados, L.statsPorTema(datos.tests))}" href="#tema/${e.tema}">${e.tema}</a>
         <div class="grow"><div class="small"><b>Repasar</b> · ${esc(corto(e.tema))}</div><div class="tiny">Tocaba el ${fFecha(e.proximo_repaso)}</div></div>
         <button class="btn sm" data-a="hojaRepaso" data-t="${e.tema}">🔁</button></li>`).join('')}
@@ -165,14 +177,9 @@ vistas.hoy = () => {
     <div class="row between tiny"><span>${x} XP</span><span>Nivel ${nv.n + 1} en ${nv.falta} XP</span></div>${barra(nv.prog)}
   </div>
 
-  ${P.tarjetaHoy()}
-
   ${!diarioHoy ? formDiario(hoy, null, true) : ''}
 
-  <div class="grid2">
-    <a class="card" href="#tests" style="margin:0;color:var(--tx)"><div class="tiny">Nota estimada</div><div class="big" style="font-size:1.9rem">${nota ? nota.nota : '—'}<span class="tiny">/60</span></div><div class="tiny">${nota ? (nota.nota >= 30 ? '✅ Por encima de 30' : 'Mínimo: 30') : 'Registra tests para verla'}</div></a>
-    <a class="card" href="#temas" style="margin:0;color:var(--tx)"><div class="tiny">Repasos pendientes</div><div class="big" style="font-size:1.9rem">${vencidos.length}</div><div class="tiny">${vencidos.length ? 'Empieza por el más antiguo' : 'Al día 👌'}</div></a>
-  </div>`;
+`;
 };
 
 function formDiario(fecha, d, compacto = false) {
@@ -485,7 +492,6 @@ vistas.mas = () => {
   const errs = db.todos('errores').filter((e) => !e.resuelto).length, pend = db.todos('pendientes').filter((p) => !p.hecho).length;
   const avisos = db.todos('avisos').filter((a) => !a.leido).length, lg = L.logros(D());
   return `${top('Más', false)}<div class="grid2">
-    ${t('#preparador', '🎓', 'Preparador', 'Horario, tarifas, fechas, dudas')}
     ${t('#notas', '✍️', 'Mis notas', db.todos('notas').length + ' notas · ' + db.todos('notas').filter((x) => x.tipo === 'duda' && !x.resuelta).length + ' dudas')}
     ${t('#esquemas', '🗺️', 'Esquemas', db.todos('esquemas').length + ' esquemas')}
     ${t('#supuestos', '🧩', 'Supuesto práctico', db.todos('supuestos').length + ' hechos')}
@@ -793,8 +799,8 @@ function render() {
     N.hidratar(app);
     app.dataset.vista = v + location.hash;
     $('#tabs').style.display = v === 'login' ? 'none' : '';
-    const tab = { tema: 'temas', simulacro: 'tests', errores: 'tests' }[v] || v;
-    document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab || (a.dataset.tab === 'mas' && !['hoy', 'temas', 'tests', 'plan'].includes(tab))));
+    const tab = { tema: 'temas', simulacro: 'tests', errores: 'tests', supuestos: 'preparador' }[v] || v;
+    document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab || (a.dataset.tab === 'mas' && !['hoy', 'temas', 'tests', 'preparador', 'plan'].includes(tab))));
     pintarTimer();
   });
 }

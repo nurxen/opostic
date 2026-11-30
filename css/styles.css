@@ -300,3 +300,33 @@ li.dato.es-hoy { background: color-mix(in srgb, var(--acc) 8%, transparent); bor
 li.duda { align-items: flex-start; }
 li.duda.resuelta b { text-decoration: line-through; color: var(--tx3); }
 .respuesta { margin-top: 4px; font-size: .86rem; background: var(--bg3); border-radius: 10px; padding: 6px 10px; }
+
+/* ============ Hoy: los dos frentes ============ */
+.frentes { margin-bottom: 12px; gap: 10px; }
+.frente { margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 6px; border-top: 4px solid var(--c); }
+.frente-cab { display: flex; align-items: baseline; gap: 6px; color: var(--tx); }
+.frente-cab b { font-size: 1rem; } .frente-cab i { font-style: normal; font-size: .72rem; color: var(--tx3); margin-left: auto; white-space: nowrap; }
+.frente-dato small { display: block; font-size: .72rem; color: var(--tx2); }
+.frente-dato b { display: block; font-size: 1.25rem; font-weight: 850; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.frente-dato b em { font-style: normal; font-size: .75rem; color: var(--tx3); font-weight: 600; }
+.frente-dato span { font-size: .78rem; color: var(--tx2); }
+.frente-acc { display: flex; gap: 6px; margin-top: auto; } .frente-acc .btn { flex: 1; padding: 6px 4px; }
+nav.tabs a { font-size: .66rem; letter-spacing: -.01em; }
+
+/* ============ Preparador: tira de la semana ============ */
+.semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
+.s-dia { display: flex; flex-direction: column; gap: 4px; align-items: stretch; padding: 4px 2px 6px; border-radius: 10px; min-width: 0; }
+.s-dia.hoy { background: var(--acc2); } .s-dia.pasado { opacity: .7; }
+.s-cab { text-align: center; line-height: 1.1; } .s-cab span { display: block; font-size: .66rem; color: var(--tx2); text-transform: uppercase; font-weight: 700; } .s-cab b { font-size: .95rem; }
+.s-dia.hoy .s-cab b { color: var(--acc); }
+.s-clase { border: 0; border-radius: 8px; color: #fff; font: inherit; font-size: .66rem; font-weight: 800; padding: 4px 1px; cursor: pointer; line-height: 1.15; opacity: .55; }
+.s-clase i { display: block; font-style: normal; font-weight: 600; font-size: .6rem; opacity: .9; }
+.s-dia.hoy .s-clase, .s-dia:not(.pasado) .s-clase { opacity: .9; }
+.s-clase.hecha { opacity: 1; box-shadow: 0 0 0 2px var(--ok); }
+.s-libre { text-align: center; color: var(--tx3); font-size: .8rem; }
+.tnum.g-gsi, .tnum.g-a1, .tnum.g-golfa, .tnum.g-tai { font-size: 1rem; }
+.grid2 > *, .grid3 > * { min-width: 0; }
+.grid2 > .btn, .frente-acc .btn { white-space: normal; text-align: center; line-height: 1.15; }
+.frente-acc .btn { font-size: .8rem; min-height: 36px; }
+.frente-cab { flex-wrap: wrap; row-gap: 0; } .frente-cab i { margin-left: 0; width: 100%; }
+.frente .tiny { overflow-wrap: anywhere; }
